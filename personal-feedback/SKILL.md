@@ -136,5 +136,5 @@ cwd: /Users/…/where-to-go
 
 ## Хранилище
 
-`~/.claude/feedback/`: `inbox/` — неразобранное, одна запись — один файл; `done/` — разобранное. Очередь:
+`~/Obsidian/Other/Claude feedback/` в волте Макса: `inbox/` — неразобранное, одна запись — один файл; `done/` — разобранное. Очередь:
 `session.py list`.

@@ -23,7 +23,8 @@ PROJECTS_DIR = Path.home() / ".claude" / "projects"
 SESSION_ENV = "CLAUDE_CODE_SESSION_ID"
 HOST_SESSION_ENV = "CLAUDE_CODE_HOST_SESSION_ID"
 STORE_ENV = "PERSONAL_FEEDBACK_DIR"
-DEFAULT_STORE = Path.home() / ".claude" / "feedback"
+DEFAULT_STORE = Path.home() / "Obsidian" / "Other" / "Claude feedback"
+TRANSCRIPT_CACHE = Path.home() / ".claude" / "cache" / "personal-feedback"
 
 STORE_README = """# Фидбэк агентам Claude Code
 
@@ -32,13 +33,16 @@ STORE_README = """# Фидбэк агентам Claude Code
 - `inbox/` — неразобранные записи, одна запись — один файл.
 - `done/` — разобранные. Разобрал запись — впиши в её шапку `status: done` и `resolution: <что изменено и где>`,
   потом перенеси файл сюда.
-- `.cache/` — читаемые копии транскриптов, можно удалять.
 
 Запись самодостаточна: в ней дословные реплики, путь к транскрипту сессии и источник поведения агента.
 """
 
 
 class SessionNotFound(Exception):
+    pass
+
+
+class StoreUnavailable(Exception):
     pass
 
 
@@ -265,14 +269,18 @@ class PartWriter:
 
 
 class FeedbackStore:
-    def __init__(self, root: Path | None = None):
-        self.root = root or Path(os.environ.get(STORE_ENV) or DEFAULT_STORE)
+    def __init__(self) -> None:
+        override = os.environ.get(STORE_ENV)
+        self.root = Path(override) if override else DEFAULT_STORE
+        self._cache = Path(override) / ".cache" if override else TRANSCRIPT_CACHE
 
     @property
     def inbox(self) -> Path:
         return self.root / "inbox"
 
     def prepare(self) -> None:
+        if not self.root.parent.is_dir():
+            raise StoreUnavailable(f"нет папки {self.root.parent}: хранилище фидбэка лежит в волте Obsidian")
         self.inbox.mkdir(parents=True, exist_ok=True)
         (self.root / "done").mkdir(exist_ok=True)
         readme = self.root / "README.md"
@@ -291,7 +299,7 @@ class FeedbackStore:
         return path
 
     def transcript_cache(self, session: Session) -> Path:
-        return self.root / ".cache" / session.session_id
+        return self._cache / session.session_id
 
     def waiting(self) -> list[Path]:
         return sorted(self.inbox.glob("*.md")) if self.inbox.is_dir() else []
@@ -306,7 +314,7 @@ class Cli:
         args = self._parser().parse_args(argv)
         try:
             return getattr(self, f"_{args.command}")(args)
-        except SessionNotFound as error:
+        except (SessionNotFound, StoreUnavailable) as error:
             print(f"ОШИБКА: {error}", file=sys.stderr)
             return 1
 
